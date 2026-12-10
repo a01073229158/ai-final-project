@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+import csv
+
 import pytest
 
 import config
@@ -59,3 +61,41 @@ def test_같은_항목의_금액을_합산해_출력한다(capsys):
 
     assert "식비" in 출력
     assert "2,000" in 출력
+
+
+def test_명령줄에서_선택한_데이터의_합계를_CSV로_내보낸다(
+    tmp_path, monkeypatch, capsys
+):
+    입력경로 = tmp_path / "입력.csv"
+    with 입력경로.open("w", encoding="utf-8", newline="") as 파일:
+        writer = csv.writer(파일)
+        writer.writerow(["날짜", "항목", "금액"])
+        writer.writerow(["2026-01-01", "식비", "800"])
+        writer.writerow(["2026-01-02", "교통", "1200"])
+        writer.writerow(["2026-01-03", "식비", "200"])
+
+    monkeypatch.setitem(
+        config.DOMAINS,
+        "테스트",
+        {
+            "이름": "테스트",
+            "파일": str(입력경로),
+            "날짜열": "날짜",
+            "분류열": "항목",
+            "수치열": "금액",
+            "단위": "원",
+            "최댓값": 100000,
+        },
+    )
+    출력경로 = tmp_path / "결과.csv"
+
+    main.main(["테스트", "--export", str(출력경로)])
+
+    with 출력경로.open(encoding="utf-8-sig", newline="") as 파일:
+        결과 = list(csv.DictReader(파일))
+
+    assert 결과 == [
+        {"분류": "교통", "합계": "1200"},
+        {"분류": "식비", "합계": "1000"},
+    ]
+    assert "CSV 저장:" in capsys.readouterr().out

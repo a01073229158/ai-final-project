@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
-"""기록 CSV 를 읽어 분류별로 묶어 보는 프로그램.
+"""기록 CSV를 읽어 분류별로 분석하는 프로그램.
 
 실행
     python3 main.py
+    python3 main.py 운동기록
+    python3 main.py 가계부 --export 결과.csv
 
-주의
-    이 코드는 어딘가 고장나 있습니다. 어디가 왜 고장났는지 찾는 것이
-    13주차의 첫 번째 일입니다. 고치기 전에 「명세」부터 복원하세요.
+도메인을 생략하면 config.py에서 선택한 데이터를 분석합니다.
 """
+import argparse
 import csv
 
 import config
@@ -63,6 +64,16 @@ def 묶기(남김):
     return 결과
 
 
+def 내보내기(묶음, 경로):
+    """분류별 합계를 CSV 파일로 저장한다."""
+    합계표 = {분류: 값[0] for 분류, 값 in 묶음.items()}
+    with open(경로, "w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["분류", "합계"])
+        for 분류 in sorted(합계표, key=lambda k: -합계표[k]):
+            writer.writerow([분류, 합계표[분류]])
+
+
 def 표_찍기(제목, 표, 단위=""):
     """분류별 숫자 표를 큰 값부터 출력한다."""
     print()
@@ -88,10 +99,29 @@ def 분석하고_출력하기(남김, 설정):
         print("전체 평균: %.1f %s" % (전체합 / len(남김), 단위))
     else:
         print("전체 평균: 분석할 행이 없습니다")
+    return 묶음
 
 
-def main():
-    설정 = config.설정()
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="CSV 기록을 분류별로 분석합니다.")
+    parser.add_argument(
+        "도메인",
+        nargs="?",
+        choices=config.DOMAINS,
+        help="분석할 데이터 이름 (예: 가계부, 운동기록)",
+    )
+    parser.add_argument(
+        "--export",
+        metavar="경로",
+        help="분류별 합계를 CSV 파일로 저장할 경로",
+    )
+    인자 = parser.parse_args(argv)
+
+    설정 = (
+        config.설정()
+        if 인자.도메인 is None
+        else config.DOMAINS[인자.도메인]
+    )
     print("=== %s 분석 ===" % 설정["이름"])
 
     행들 = 읽기(설정["파일"])
@@ -103,7 +133,10 @@ def main():
         sum(버림.values()),
         " · ".join("%s %d" % (k, v) for k, v in 버림.items())))
 
-    분석하고_출력하기(남김, 설정)
+    묶음 = 분석하고_출력하기(남김, 설정)
+    if 인자.export is not None:
+        내보내기(묶음, 인자.export)
+        print("CSV 저장: %s" % 인자.export)
 
 
 if __name__ == "__main__":

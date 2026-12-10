@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+/결과.csv
+/before.txt
+/after.txt
+/pytest -v 실행결과 캡처.jpe
